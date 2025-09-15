@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <title>Termily — Terms Analyzer</title>
+        <link rel="stylesheet" href="popup.css">
+    </head>
+    <body>
+        <header class="topbar">
+            <div class="brand">
+                <img src="icons/icon-16.png" alt="Termily" class="logo">
+                <div class="brand-text">
+                    <div class="name">Termily</div>
+                    <div class="tag">Terms & Privacy Analyzer</div>
+                </div>
+            </div>
+            <div class="status">
+                <span id="statusIndicator" class="status-indicator low-risk" aria-hidden="true"></span>
+                <span id="statusText" class="status-text">Idle</span>
+            </div>
+        </header>
+
+        <main class="container">
+            <!-- Process log section -->
+            <section id="processLogState" class="state state-process" hidden>
+                <h3>Detection Process</h3>
+                <div id="processLogContainer" class="process-log">
+                    <div class="process-step">
+                        <span class="step-icon">🔍</span>
+                        <span class="step-text">Starting analysis...</span>
+                        <span class="step-time"></span>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button id="hideProcessBtn" class="btn btn-ghost">Hide Process</button>
+                    <button id="refreshAnalysisBtn" class="btn">Refresh</button>
+                </div>
+            </section>
+
+            <!-- Enhanced Loading State -->
+            <section id="loadingState" class="state state-loading" hidden>
+                <div class="analysis-progress">
+                    <div class="progress-step" id="linkSearchStep">
+                        <div class="step-icon">
+                            <div class="spinner-small"></div>
+                        </div>
+                        <div class="step-content">
+                            <h4>Finding TOS and Privacy Policy links...</h4>
+                            <p class="step-status">Scanning page for relevant links</p>
+                        </div>
+                    </div>
+                    
+                    <div class="progress-step" id="aiAnalysisStep" hidden>
+                        <div class="step-icon">
+                            <div class="spinner-small"></div>
+                        </div>
+                        <div class="step-content">
+                            <h4>Analyzing content with AI...</h4>
+                            <p class="step-status" id="aiAnalysisStatus">Processing detected links</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="progress-info">
+                    <div id="foundLinksInfo" class="info-item" hidden>
+                        <span class="info-label">Found links:</span>
+                        <span id="foundLinksCount" class="info-value">0</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Analysis Success State -->
+            <section id="analysisSuccessState" class="state state-success" hidden>
+                <div class="success-header">
+                    <div class="success-icon">✅</div>
+                    <h3>Analysis Successful</h3>
+                </div>
+                <div class="success-info">
+                    <div class="info-item">
+                        <span class="info-label">Links analyzed:</span>
+                        <span id="analyzedLinksCount" class="info-value">0</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Analysis date:</span>
+                        <span id="analysisDate" class="info-value">-</span>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button id="showAnalysisBtn" class="btn">Show Analysis</button>
+                    <button id="showDetectedLinksBtn" class="btn btn-ghost">Show TOS and Privacy Policy Links</button>
+                </div>
+            </section>
+
+            <!-- Analysis Failure State -->
+            <section id="analysisFailureState" class="state state-failure" hidden>
+                <div class="failure-header">
+                    <div class="failure-icon">❌</div>
+                    <h3>Analysis Unsuccessful</h3>
+                </div>
+                <div class="failure-details">
+                    <p id="failureReason" class="failure-reason">Unable to complete analysis</p>
+                    <div class="failure-info">
+                        <div class="info-item">
+                            <span class="info-label">Links found:</span>
+                            <span id="failureLinksCount" class="info-value">0</span>
+                        </div>
+                        <div class="info-item" id="failureTimeItem">
+                            <span class="info-label">Failed at:</span>
+                            <span id="failureTime" class="info-value">-</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button id="retryAnalysisBtn" class="btn">Retry Analysis</button>
+                    <button id="showFailureLinksBtn" class="btn btn-ghost" hidden>Show Found Links</button>
+                </div>
+            </section>
+
+            <section id="noTermsState" class="state state-empty" hidden>
+                <div class="empty-emoji">📄</div>
+                <h3>No Terms found</h3>
+                <p class="muted">We couldn't detect Terms of Service or Privacy Policy content on this page.</p>
+                <div class="actions">
+                    <button id="manualAnalyzeBtn" class="btn btn-ghost">Analyze current page</button>
+                    <button id="debugModeBtn" class="btn btn-ghost">Debug Mode</button>
+                </div>
+            </section>
+
+            <section id="errorState" class="state state-error" hidden>
+                <div class="error-emoji">⚠️</div>
+                <h3>Analysis error</h3>
+                <p id="errorMessage" class="muted">Something went wrong. Try again.</p>
+                <div class="actions">
+                    <button id="retryBtn" class="btn">Try again</button>
+                </div>
+            </section>
+
+            <section id="analysisResults" class="results" hidden>
+                <div class="results-header">
+                    <div class="left">
+                        <div id="riskBadge" class="risk-badge medium">MEDIUM</div>
+                        <div id="riskScore" class="risk-score">—</div>
+                    </div>
+                    <div class="right">
+                        <div id="summaryText" class="summary">No summary available</div>
+                        <div class="meta">
+                            <a id="sourceUrl" href="#" target="_blank" rel="noopener">Source</a>
+                            <span id="analysisDate" class="dot">•</span>
+                            <span id="contentLength"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h4>Red flags</h4>
+                    <div id="redFlagsList" class="flags-list"></div>
+                </div>
+
+                        <div class="section">
+                            <h4>Recommendations</h4>
+                            <ul id="recommendationsList" class="recommendations"></ul>
+                        </div>
+
+                        <div class="section" id="positiveSection" hidden>
+                            <h4>Positive aspects</h4>
+                            <div id="positiveAspectsList" class="positive-list"></div>
+                        </div>
+
+                        <div class="section" id="dataSection" hidden>
+                            <h4>Data collection</h4>
+                            <div id="dataInfo">
+                                <div id="dataScope"></div>
+                                <div id="thirdPartySharing"></div>
+                                <div id="userControl"></div>
+                            </div>
+                            <p id="dataDetails" class="muted"></p>
+                        </div>
+            </section>
+
+            <!-- Detailed Analysis Display -->
+            <section id="detailedAnalysisState" class="state state-analysis" hidden>
+                <div class="analysis-header">
+                    <div class="back-button-container">
+                        <button id="backToResultsBtn" class="btn btn-ghost btn-back">← Back</button>
+                    </div>
+                    <h3>📋 Analysis Details</h3>
+                </div>
+                
+                <div class="analysis-content">
+                    <div class="analysis-summary">
+                        <div class="summary-card">
+                            <div class="risk-indicator">
+                                <div id="detailedRiskBadge" class="risk-badge">-</div>
+                                <div id="detailedRiskScore" class="risk-score">-</div>
+                            </div>
+                            <div class="summary-text">
+                                <p id="detailedSummary">No analysis available</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="analysis-sections">
+                        <div class="section" id="detailedRedFlagsSection">
+                            <h4>🚩 Red Flags</h4>
+                            <div id="detailedRedFlagsList" class="flags-list"></div>
+                        </div>
+                        
+                        <div class="section" id="detailedRecommendationsSection">
+                            <h4>💡 Recommendations</h4>
+                            <ul id="detailedRecommendationsList" class="recommendations"></ul>
+                        </div>
+                        
+                        <div class="section" id="detailedPositiveSection" hidden>
+                            <h4>✅ Positive Aspects</h4>
+                            <div id="detailedPositiveList" class="positive-list"></div>
+                        </div>
+                        
+                        <div class="section" id="detailedSourceSection">
+                            <h4>📄 Source Information</h4>
+                            <div class="source-info">
+                                <div class="info-item">
+                                    <span class="info-label">Current Page:</span>
+                                    <a id="detailedSourceUrl" class="info-value" href="#" target="_blank">-</a>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Terms Page:</span>
+                                    <a id="detailedCurrentPageUrl" class="info-value" href="#" target="_blank">-</a>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Analysis Date:</span>
+                                    <span id="detailedAnalysisDate" class="info-value">-</span>
+                                </div>
+                                <div class="info-item">
+                                    <span class="info-label">Content Length:</span>
+                                    <span id="detailedContentLength" class="info-value">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Detected Links Display -->
+            <section id="detectedLinksState" class="state state-detected-links" hidden>
+                <div class="links-header">
+                    <div class="back-button-container">
+                        <button id="backToResultsFromLinksBtn" class="btn btn-ghost btn-back">← Back</button>
+                    </div>
+                    <h3>🔗 Detected Links</h3>
+                </div>
+                
+                <div class="detected-links-content">
+                    <div class="links-summary">
+                        <div class="info-item">
+                            <span class="info-label">Total links found:</span>
+                            <span id="totalLinksFound" class="info-value">0</span>
+                        </div>
+                        <div class="info-item">
+                            <span class="info-label">Links analyzed:</span>
+                            <span id="linksAnalyzedCount" class="info-value">0</span>
+                        </div>
+                    </div>
+                    
+                    <div class="detected-links-list">
+                        <div id="detectedLinksList" class="links-container"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Enhanced Links detected state -->
+            <section id="linksState" class="state state-links" hidden>
+                <h3>🔗 Terms/Privacy Links Detected</h3>
+                <p class="muted">Found potential Terms of Service and Privacy Policy links:</p>
+                <div id="linksList" class="links-list"></div>
+                <div class="actions">
+                    <button id="analyzeBestLinkBtn" class="btn">Analyze Best Link</button>
+                    <button id="analyzeAllLinksBtn" class="btn btn-ghost">Try All Links</button>
+                    <button id="showLinksProcessBtn" class="btn btn-ghost">Show Process</button>
+                </div>
+            </section>
+            
+            <!-- Debug mode section -->
+            <section id="debugState" class="state state-debug" hidden>
+                <h3>🔧 Debug Mode</h3>
+                <p class="muted">Manual testing of detection strategies:</p>
+                <div class="debug-controls">
+                    <button id="testStrategy1Btn" class="btn debug-btn">Test Homepage Scraping</button>
+                    <button id="testStrategy2Btn" class="btn debug-btn">Test Current Page</button>
+                    <button id="testStrategy3Btn" class="btn debug-btn">Test Common URLs</button>
+                    <button id="testAllStrategiesBtn" class="btn debug-btn">Test All Strategies</button>
+                </div>
+                <div id="debugOutput" class="debug-output"></div>
+                <div class="actions">
+                    <button id="exitDebugBtn" class="btn btn-ghost">Exit Debug</button>
+                    <button id="clearDebugBtn" class="btn btn-ghost">Clear Output</button>
+                </div>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <div class="controls">
+                <button id="refreshBtn" class="btn">Refresh</button>
+                <button id="settingsBtn" class="btn btn-ghost">Settings</button>
+            </div>
+            <div class="footer-note">v1.0.0</div>
+        </footer>
+
+        <script src="popup.js"></script>
+    </body>
+</html>
